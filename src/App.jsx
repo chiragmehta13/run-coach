@@ -11,6 +11,16 @@ const C = {
   white:"#ffffff",bg:"#FAFAF8",text:"#1a1a1a",
 };
 
+function useWindowWidth() {
+  const [w, setW] = useState(typeof window !== "undefined" ? window.innerWidth : 800);
+  useEffect(() => {
+    const handler = () => setW(window.innerWidth);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+  return w;
+}
+
 const POST_RUN_STRETCHES = {
   easy:[
     {name:"Standing calf stretch",dur:"45 sec each",how:"Wall lean, heel flat, then bend knee for deeper stretch."},
@@ -236,7 +246,7 @@ function Pill({label,val,color}){
   );
 }
 
-function LogModal({day,weekNum,onClose,phaseColor,existing,onSaved}){
+function LogModal({day,weekNum,onClose,phaseColor,existing,onSaved,isMobile}){
   const isRun=day.badge==="run";
   const isHome=day.badge==="home";
   const [form,setForm]=useState(existing||{});
@@ -255,9 +265,18 @@ function LogModal({day,weekNum,onClose,phaseColor,existing,onSaved}){
         style={{width:"100%",padding:"8px 10px",borderRadius:8,border:`1px solid ${C.grayBorder}`,fontSize:13,fontFamily:"inherit",background:"white",outline:"none",boxSizing:"border-box"}}/>
     </div>
   );
+
+  const dialogStyle = isMobile
+    ? {background:C.bg,borderRadius:"16px 16px 0 0",width:"100%",maxHeight:"85vh",overflowY:"auto",padding:"20px 16px 40px",boxSizing:"border-box"}
+    : {background:C.bg,borderRadius:16,width:"100%",maxWidth:520,maxHeight:"90vh",overflowY:"auto",padding:"24px 24px 32px",boxSizing:"border-box",boxShadow:"0 20px 60px rgba(0,0,0,0.18)"};
+
+  const overlayStyle = isMobile
+    ? {position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:999,display:"flex",alignItems:"flex-end"}
+    : {position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:999,display:"flex",alignItems:"center",justifyContent:"center",padding:"20px"};
+
   return(
-    <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.45)",zIndex:999,display:"flex",alignItems:"flex-end"}} onClick={e=>e.target===e.currentTarget&&onClose()}>
-      <div style={{background:C.bg,borderRadius:"16px 16px 0 0",width:"100%",maxHeight:"85vh",overflowY:"auto",padding:"20px 16px 40px",boxSizing:"border-box"}}>
+    <div style={overlayStyle} onClick={e=>e.target===e.currentTarget&&onClose()}>
+      <div style={dialogStyle}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
           <div>
             <div style={{fontSize:15,fontWeight:800,color:C.text}}>{day.type}</div>
@@ -312,7 +331,7 @@ function LogModal({day,weekNum,onClose,phaseColor,existing,onSaved}){
   );
 }
 
-function DayCard({day,weekNum,phaseColor,phaseLight}){
+function DayCard({day,weekNum,phaseColor,phaseLight,isMobile}){
   const isRun=day.badge==="run";
   const isHome=day.badge==="home";
   const isRest=day.badge==="rest";
@@ -322,14 +341,14 @@ function DayCard({day,weekNum,phaseColor,phaseLight}){
   useEffect(()=>{loadLog(`log-w${weekNum}-${day.d}`).then(d=>{if(d)setLogData(d);});},[weekNum,day.d]);
   const stretchList=isRun?getStretches(day.type):[];
   return(
-    <div style={{background:"white",borderRadius:12,marginBottom:10,border:`1px solid ${C.grayBorder}`,overflow:"hidden"}}>
+    <div style={{background:"white",borderRadius:12,marginBottom:isMobile?10:0,border:`1px solid ${C.grayBorder}`,overflow:"hidden",display:"flex",flexDirection:"column"}}>
       <div style={{display:"flex",alignItems:"center",gap:10,padding:"10px 13px 8px",borderBottom:`1px solid ${C.grayLight}`,background:isRest?C.grayLight:phaseLight}}>
         <span style={{fontSize:11,fontWeight:800,color:isRest?C.gray:phaseColor,minWidth:28}}>{day.d}</span>
         <div style={{flex:1}}><span style={{fontSize:14,fontWeight:700,color:C.text}}>{day.type}</span></div>
         <Badge type={day.badge}/>
         {logData&&<span style={{fontSize:13,color:C.teal}}>✓</span>}
       </div>
-      <div style={{padding:"10px 13px"}}>
+      <div style={{padding:"10px 13px",flex:1,display:"flex",flexDirection:"column"}}>
         {isRun&&<div style={{display:"flex",gap:6,marginBottom:8,flexWrap:"wrap"}}>
           {day.duration&&<Pill label="Duration" val={day.duration} color={phaseColor}/>}
           {day.hr&&<Pill label="HR target" val={day.hr} color={phaseColor}/>}
@@ -369,16 +388,17 @@ function DayCard({day,weekNum,phaseColor,phaseLight}){
             ))}
           </div>}
         </div>}
+        <div style={{flex:1}}/>
         {!isRest&&<button onClick={()=>setLogOpen(true)} style={{marginTop:8,width:"100%",padding:"8px",borderRadius:8,border:`1px solid ${phaseColor}50`,background:logData?phaseLight:"white",color:phaseColor,fontSize:12,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>
           {logData?"✓ Edit log":"+ Log this session"}
         </button>}
       </div>
-      {logOpen&&<LogModal day={day} weekNum={weekNum} phaseColor={phaseColor} existing={logData} onSaved={d=>setLogData(d)} onClose={()=>setLogOpen(false)}/>}
+      {logOpen&&<LogModal day={day} weekNum={weekNum} phaseColor={phaseColor} existing={logData} onSaved={d=>setLogData(d)} onClose={()=>setLogOpen(false)} isMobile={isMobile}/>}
     </div>
   );
 }
 
-function WeekSection({weekData,phase}){
+function WeekSection({weekData,phase,isMobile}){
   const [open,setOpen]=useState(false);
   return(
     <div style={{marginBottom:10}}>
@@ -392,8 +412,13 @@ function WeekSection({weekData,phase}){
           <span style={{fontSize:12,color:open?"white":phase.color,marginLeft:2}}>{open?"▲":"▼"}</span>
         </div>
       </button>
-      {open&&<div style={{border:`1.5px solid ${phase.color}`,borderTop:"none",borderRadius:"0 0 12px 12px",padding:"12px 10px 6px",background:C.bg}}>
-        {weekData.days.map((day,i)=><DayCard key={i} day={day} weekNum={weekData.week} phaseColor={phase.color} phaseLight={phase.light}/>)}
+      {open&&<div style={{border:`1.5px solid ${phase.color}`,borderTop:"none",borderRadius:"0 0 12px 12px",padding:"12px 10px 10px",background:C.bg}}>
+        <div style={isMobile
+          ? {}
+          : {display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}
+        }>
+          {weekData.days.map((day,i)=><DayCard key={i} day={day} weekNum={weekData.week} phaseColor={phase.color} phaseLight={phase.light} isMobile={isMobile}/>)}
+        </div>
       </div>}
     </div>
   );
@@ -418,7 +443,7 @@ function ExCard({ex,circColor,circLight}){
 }
 
 // ── Analytics Tab ───────────────────────────────────────────────
-function AnalyticsTab(){
+function AnalyticsTab({isMobile}){
   const [logs,setLogs]=useState({});
   useEffect(()=>{setLogs(getAllLogs());},[]);
 
@@ -445,10 +470,12 @@ function AnalyticsTab(){
     </div>
   );
 
+  const statsGrid = isMobile ? "1fr 1fr" : "repeat(4,1fr)";
+
   return(
     <div>
       <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:10}}>Your progress so far</div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>
+      <div style={{display:"grid",gridTemplateColumns:statsGrid,gap:8,marginBottom:16}}>
         {[
           {label:"Sessions logged",val:totalSessions,color:C.teal},
           {label:"Total km run",val:totalDist+"km",color:C.blue},
@@ -464,22 +491,24 @@ function AnalyticsTab(){
 
       {runLogs.length>0&&<>
         <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:8}}>Run-by-run log</div>
-        {runLogs.map((log,i)=>(
-          <div key={i} style={{background:"white",borderRadius:10,padding:"10px 13px",marginBottom:8,border:`1px solid ${C.grayBorder}`}}>
-            <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
-              <span style={{fontSize:12,fontWeight:700,color:C.text}}>Week {log.week}</span>
-              <span style={{fontSize:11,color:C.gray}}>{log.feel||""}</span>
+        <div style={isMobile?{}:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+          {runLogs.map((log,i)=>(
+            <div key={i} style={{background:"white",borderRadius:10,padding:"10px 13px",marginBottom:isMobile?8:0,border:`1px solid ${C.grayBorder}`}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}>
+                <span style={{fontSize:12,fontWeight:700,color:C.text}}>Week {log.week}</span>
+                <span style={{fontSize:11,color:C.gray}}>{log.feel||""}</span>
+              </div>
+              <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
+                {log.dist&&<div style={{fontSize:11,color:C.teal}}><b>{log.dist}</b> km</div>}
+                {log.time&&<div style={{fontSize:11,color:C.gray}}>{log.time}</div>}
+                {log.hr&&<div style={{fontSize:11,color:parseFloat(log.hr)<135?C.teal:C.amber}}>HR <b>{log.hr}</b></div>}
+                {log.cadence&&<div style={{fontSize:11,color:parseFloat(log.cadence)>=160?C.teal:C.blue}}>Cad <b>{log.cadence}</b></div>}
+                {log.pace&&<div style={{fontSize:11,color:C.gray}}>Pace {log.pace}</div>}
+              </div>
+              {log.notes&&<div style={{fontSize:11,color:C.gray,marginTop:5,lineHeight:1.4,fontStyle:"italic"}}>"{log.notes}"</div>}
             </div>
-            <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-              {log.dist&&<div style={{fontSize:11,color:C.teal}}><b>{log.dist}</b> km</div>}
-              {log.time&&<div style={{fontSize:11,color:C.gray}}>{log.time}</div>}
-              {log.hr&&<div style={{fontSize:11,color:parseFloat(log.hr)<135?C.teal:C.amber}}>HR <b>{log.hr}</b></div>}
-              {log.cadence&&<div style={{fontSize:11,color:parseFloat(log.cadence)>=160?C.teal:C.blue}}>Cad <b>{log.cadence}</b></div>}
-              {log.pace&&<div style={{fontSize:11,color:C.gray}}>Pace {log.pace}</div>}
-            </div>
-            {log.notes&&<div style={{fontSize:11,color:C.gray,marginTop:5,lineHeight:1.4,fontStyle:"italic"}}>"{log.notes}"</div>}
-          </div>
-        ))}
+          ))}
+        </div>
       </>}
 
       {avgHR&&<div style={{marginTop:8,background:avgHR<135?C.tealLight:C.amberLight,borderRadius:10,padding:"10px 13px",border:`1px solid ${avgHR<135?C.teal:C.amber}30`}}>
@@ -490,71 +519,12 @@ function AnalyticsTab(){
   );
 }
 
-// ── App ─────────────────────────────────────────────────────────
-export default function App(){
-  const [tab,setTab]=useState("plan");
-  const [phase,setPhase]=useState(1);
-  const [circuit,setCircuit]=useState("A");
-  const phaseData=PHASES.find(p=>p.id===phase);
-  const weeksInPhase=W.filter(w=>w.phase===phase);
-  const TABS=[{id:"plan",label:"Plan"},{id:"home",label:"Workouts"},{id:"analytics",label:"Analytics"},{id:"ref",label:"Ref"}];
-
+// ── Ref Tab ─────────────────────────────────────────────────────
+function RefTab({isMobile}){
   return(
-    <div style={{fontFamily:"'DM Sans', system-ui, sans-serif",maxWidth:480,margin:"0 auto",background:C.bg,minHeight:"100vh"}}>
-      <div style={{background:phaseData.color,padding:"16px 16px 12px",position:"sticky",top:0,zIndex:100}}>
-        <div style={{fontSize:10,color:"rgba(255,255,255,0.6)",fontWeight:700,letterSpacing:"1px",textTransform:"uppercase"}}>Surat · 12-Week Plan</div>
-        <div style={{fontSize:18,fontWeight:800,color:"white",marginTop:1}}>Run Better. Heart Smarter.</div>
-        <div style={{display:"flex",gap:5,marginTop:10}}>
-          {TABS.map(t=>(
-            <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,padding:"7px 4px",borderRadius:8,border:"none",background:tab===t.id?"white":"rgba(255,255,255,0.18)",color:tab===t.id?phaseData.color:"white",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{t.label}</button>
-          ))}
-        </div>
-      </div>
-
-      <div style={{padding:"14px 13px 50px"}}>
-        {tab==="plan"&&<>
-          <div style={{display:"flex",gap:6,marginBottom:12}}>
-            {PHASES.map(p=>(
-              <button key={p.id} onClick={()=>setPhase(p.id)} style={{flex:1,padding:"9px 4px",borderRadius:10,border:phase===p.id?`2px solid ${p.color}`:`1.5px solid ${C.grayBorder}`,background:phase===p.id?p.light:"white",cursor:"pointer",fontFamily:"inherit"}}>
-                <div style={{fontSize:10,fontWeight:700,color:phase===p.id?p.color:C.gray,textTransform:"uppercase"}}>{p.label}</div>
-                <div style={{fontSize:11,fontWeight:600,color:phase===p.id?p.color:C.gray,marginTop:2}}>Wk {p.weeks}</div>
-              </button>
-            ))}
-          </div>
-          <div style={{background:phaseData.light,borderRadius:12,padding:"11px 13px",marginBottom:14,border:`1px solid ${phaseData.color}30`}}>
-            <div style={{fontSize:15,fontWeight:800,color:phaseData.color}}>{phaseData.title}</div>
-            <div style={{fontSize:12,color:phaseData.color,opacity:.8,marginTop:3,lineHeight:1.5}}>{phaseData.rule}</div>
-            <div style={{display:"flex",gap:8,marginTop:8}}>
-              <Pill label="Cadence" val={phaseData.cadence} color={phaseData.color}/>
-              <Pill label="HR target" val={phaseData.hr} color={phaseData.color}/>
-            </div>
-          </div>
-          {weeksInPhase.map((w,i)=><WeekSection key={i} weekData={w} phase={phaseData}/>)}
-        </>}
-
-        {tab==="home"&&<>
-          <div style={{display:"flex",gap:6,marginBottom:12}}>
-            {["A","B","C"].map(k=>{const cc=HOME_CIRCUITS[k];return(
-              <button key={k} onClick={()=>setCircuit(k)} style={{flex:1,padding:"9px 4px",borderRadius:10,border:circuit===k?`2px solid ${cc.color}`:`1.5px solid ${C.grayBorder}`,background:circuit===k?cc.light:"white",cursor:"pointer",fontFamily:"inherit"}}>
-                <div style={{fontSize:11,fontWeight:700,color:circuit===k?cc.color:C.gray}}>Circuit {k}</div>
-                <div style={{fontSize:10,color:circuit===k?cc.color:C.gray,marginTop:1}}>{cc.day.split("·")[0].trim()}</div>
-              </button>
-            );})}
-          </div>
-          {(()=>{const cc=HOME_CIRCUITS[circuit];return(<>
-            <div style={{background:cc.color,borderRadius:10,padding:"12px 14px",marginBottom:10}}>
-              <div style={{fontSize:14,fontWeight:700,color:"white"}}>{cc.title}</div>
-              <div style={{fontSize:11,color:"rgba(255,255,255,0.75)",marginTop:2}}>{cc.day}</div>
-            </div>
-            <div style={{background:cc.light,borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:cc.color,lineHeight:1.5}}><b>Goal:</b> {cc.goal}<br/><b>Warmup:</b> {cc.warmup}</div>
-            {cc.exercises.map((ex,i)=><ExCard key={i} ex={ex} circColor={cc.color} circLight={cc.light}/>)}
-            <div style={{background:C.amberLight,borderRadius:8,padding:"8px 12px",marginTop:4,fontSize:11,color:C.amber,lineHeight:1.5,border:`1px solid ${C.amberMid}40`}}><b>Beginner:</b> In weeks 1–2, treat rep counts as ceilings. Sharp pain = stop. Soreness next day = normal.</div>
-          </>);})()} 
-        </>}
-
-        {tab==="analytics"&&<AnalyticsTab/>}
-
-        {tab==="ref"&&<>
+    <>
+      <div style={isMobile?{}:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:24,alignItems:"start"}}>
+        <div>
           <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:8}}>Heart rate zones <span style={{fontSize:11,fontWeight:400,color:C.gray}}>(max HR ~185 bpm)</span></div>
           {HR_ZONES.map((z,i)=>(
             <div key={i} style={{display:"flex",alignItems:"center",gap:10,background:z.color,borderRadius:8,padding:"8px 12px",marginBottom:6}}>
@@ -564,6 +534,19 @@ export default function App(){
             </div>
           ))}
           <div style={{height:16}}/>
+          <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:8}}>Milestones</div>
+          {[
+            {when:"4 weeks",text:"HR drops 8–12 bpm at same pace · Cadence 155",color:C.teal,light:C.tealLight},
+            {when:"8 weeks",text:"VO2 Max ~38–40 · Cadence 163 · Runs feel easier",color:C.blue,light:C.blueLight},
+            {when:"12 weeks",text:"10K ready · Avg HR ~138 · Cadence 170+",color:C.purple,light:C.purpleLight},
+          ].map((m,i)=>(
+            <div key={i} style={{display:"flex",gap:10,alignItems:"center",background:m.light,borderRadius:8,padding:"9px 12px",marginBottom:6}}>
+              <div style={{fontSize:11,fontWeight:700,color:m.color,minWidth:60}}>{m.when}</div>
+              <div style={{fontSize:12,color:m.color}}>{m.text}</div>
+            </div>
+          ))}
+        </div>
+        <div>
           <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:8}}>Morning checklist</div>
           {[
             {label:"Before",color:C.teal,items:["Drink 500 ml water 30 min before","Start by 6:00 AM sharp","Set metronome to today's cadence target","5 min pre-run drills (high knees, butt kicks, A-skips)"]},
@@ -580,19 +563,164 @@ export default function App(){
               ))}
             </div>
           ))}
-          <div style={{height:16}}/>
-          <div style={{fontSize:13,fontWeight:700,color:C.text,marginBottom:8}}>Milestones</div>
-          {[
-            {when:"4 weeks",text:"HR drops 8–12 bpm at same pace · Cadence 155",color:C.teal,light:C.tealLight},
-            {when:"8 weeks",text:"VO2 Max ~38–40 · Cadence 163 · Runs feel easier",color:C.blue,light:C.blueLight},
-            {when:"12 weeks",text:"10K ready · Avg HR ~138 · Cadence 170+",color:C.purple,light:C.purpleLight},
-          ].map((m,i)=>(
-            <div key={i} style={{display:"flex",gap:10,alignItems:"center",background:m.light,borderRadius:8,padding:"9px 12px",marginBottom:6}}>
-              <div style={{fontSize:11,fontWeight:700,color:m.color,minWidth:60}}>{m.when}</div>
-              <div style={{fontSize:12,color:m.color}}>{m.text}</div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── App ─────────────────────────────────────────────────────────
+export default function App(){
+  const [tab,setTab]=useState("plan");
+  const [phase,setPhase]=useState(1);
+  const [circuit,setCircuit]=useState("A");
+  const phaseData=PHASES.find(p=>p.id===phase);
+  const weeksInPhase=W.filter(w=>w.phase===phase);
+  const TABS=[{id:"plan",label:"Plan"},{id:"home",label:"Workouts"},{id:"analytics",label:"Analytics"},{id:"ref",label:"Reference"}];
+
+  const winW = useWindowWidth();
+  const isMobile = winW < 768;
+  const isDesktop = !isMobile;
+
+  return(
+    <div style={{fontFamily:"'DM Sans', system-ui, sans-serif",background:C.bg,minHeight:"100vh"}}>
+      {/* Header */}
+      <div style={{background:phaseData.color,position:"sticky",top:0,zIndex:100}}>
+        <div style={{maxWidth:1200,margin:"0 auto",padding:isMobile?"16px 16px 12px":"16px 32px 0"}}>
+          <div style={{display:"flex",alignItems:isMobile?"flex-start":"center",justifyContent:"space-between",flexDirection:isMobile?"column":"row",gap:isMobile?10:0}}>
+            <div>
+              <div style={{fontSize:10,color:"rgba(255,255,255,0.6)",fontWeight:700,letterSpacing:"1px",textTransform:"uppercase"}}>Surat · 12-Week Plan</div>
+              <div style={{fontSize:isMobile?18:22,fontWeight:800,color:"white",marginTop:1}}>Run Better. Heart Smarter.</div>
             </div>
-          ))}
-        </>}
+            {isDesktop&&(
+              <div style={{display:"flex",gap:4}}>
+                {TABS.map(t=>(
+                  <button key={t.id} onClick={()=>setTab(t.id)} style={{padding:"8px 18px",borderRadius:"8px 8px 0 0",border:"none",background:tab===t.id?"white":"rgba(255,255,255,0.15)",color:tab===t.id?phaseData.color:"white",fontSize:13,fontWeight:700,cursor:"pointer",fontFamily:"inherit",transition:"background 0.15s"}}>{t.label}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {isMobile&&(
+            <div style={{display:"flex",gap:5,marginTop:10}}>
+              {TABS.map(t=>(
+                <button key={t.id} onClick={()=>setTab(t.id)} style={{flex:1,padding:"7px 4px",borderRadius:8,border:"none",background:tab===t.id?"white":"rgba(255,255,255,0.18)",color:tab===t.id?phaseData.color:"white",fontSize:11,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>{t.label}</button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Body */}
+      <div style={{maxWidth:1200,margin:"0 auto",padding:isMobile?"14px 13px 50px":"24px 32px 48px"}}>
+
+        {tab==="plan"&&(
+          isDesktop ? (
+            <div style={{display:"flex",gap:24,alignItems:"flex-start"}}>
+              {/* Sidebar */}
+              <div style={{width:220,flexShrink:0,position:"sticky",top:80}}>
+                <div style={{fontSize:11,fontWeight:700,color:C.gray,textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:8}}>Phase</div>
+                {PHASES.map(p=>(
+                  <button key={p.id} onClick={()=>setPhase(p.id)} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:phase===p.id?`2px solid ${p.color}`:`1.5px solid ${C.grayBorder}`,background:phase===p.id?p.light:"white",cursor:"pointer",fontFamily:"inherit",marginBottom:6,textAlign:"left",display:"block"}}>
+                    <div style={{fontSize:10,fontWeight:700,color:phase===p.id?p.color:C.gray,textTransform:"uppercase"}}>{p.label} · Wk {p.weeks}</div>
+                    <div style={{fontSize:13,fontWeight:700,color:phase===p.id?p.color:C.text,marginTop:2}}>{p.title}</div>
+                    <div style={{fontSize:11,color:phase===p.id?p.color:C.gray,marginTop:3,lineHeight:1.4}}>{p.rule}</div>
+                    <div style={{display:"flex",gap:6,marginTop:8}}>
+                      <div style={{background:"white",borderRadius:6,padding:"3px 8px",border:`1px solid ${p.color}25`,flex:1}}>
+                        <div style={{fontSize:9,color:C.gray,fontWeight:600}}>Cadence</div>
+                        <div style={{fontSize:11,fontWeight:700,color:p.color}}>{p.cadence}</div>
+                      </div>
+                      <div style={{background:"white",borderRadius:6,padding:"3px 8px",border:`1px solid ${p.color}25`,flex:1}}>
+                        <div style={{fontSize:9,color:C.gray,fontWeight:600}}>HR</div>
+                        <div style={{fontSize:11,fontWeight:700,color:p.color}}>{p.hr}</div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              {/* Weeks */}
+              <div style={{flex:1,minWidth:0}}>
+                {weeksInPhase.map((w,i)=><WeekSection key={i} weekData={w} phase={phaseData} isMobile={false}/>)}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{display:"flex",gap:6,marginBottom:12}}>
+                {PHASES.map(p=>(
+                  <button key={p.id} onClick={()=>setPhase(p.id)} style={{flex:1,padding:"9px 4px",borderRadius:10,border:phase===p.id?`2px solid ${p.color}`:`1.5px solid ${C.grayBorder}`,background:phase===p.id?p.light:"white",cursor:"pointer",fontFamily:"inherit"}}>
+                    <div style={{fontSize:10,fontWeight:700,color:phase===p.id?p.color:C.gray,textTransform:"uppercase"}}>{p.label}</div>
+                    <div style={{fontSize:11,fontWeight:600,color:phase===p.id?p.color:C.gray,marginTop:2}}>Wk {p.weeks}</div>
+                  </button>
+                ))}
+              </div>
+              <div style={{background:phaseData.light,borderRadius:12,padding:"11px 13px",marginBottom:14,border:`1px solid ${phaseData.color}30`}}>
+                <div style={{fontSize:15,fontWeight:800,color:phaseData.color}}>{phaseData.title}</div>
+                <div style={{fontSize:12,color:phaseData.color,opacity:.8,marginTop:3,lineHeight:1.5}}>{phaseData.rule}</div>
+                <div style={{display:"flex",gap:8,marginTop:8}}>
+                  <Pill label="Cadence" val={phaseData.cadence} color={phaseData.color}/>
+                  <Pill label="HR target" val={phaseData.hr} color={phaseData.color}/>
+                </div>
+              </div>
+              {weeksInPhase.map((w,i)=><WeekSection key={i} weekData={w} phase={phaseData} isMobile={true}/>)}
+            </>
+          )
+        )}
+
+        {tab==="home"&&(
+          isDesktop ? (
+            <div style={{display:"flex",gap:24,alignItems:"flex-start"}}>
+              {/* Circuit sidebar */}
+              <div style={{width:200,flexShrink:0,position:"sticky",top:80}}>
+                <div style={{fontSize:11,fontWeight:700,color:C.gray,textTransform:"uppercase",letterSpacing:"0.5px",marginBottom:8}}>Circuit</div>
+                {["A","B","C"].map(k=>{
+                  const cc=HOME_CIRCUITS[k];
+                  return(
+                    <button key={k} onClick={()=>setCircuit(k)} style={{width:"100%",padding:"10px 12px",borderRadius:10,border:circuit===k?`2px solid ${cc.color}`:`1.5px solid ${C.grayBorder}`,background:circuit===k?cc.light:"white",cursor:"pointer",fontFamily:"inherit",marginBottom:6,textAlign:"left",display:"block"}}>
+                      <div style={{fontSize:12,fontWeight:700,color:circuit===k?cc.color:C.text}}>Circuit {k}</div>
+                      <div style={{fontSize:11,color:circuit===k?cc.color:C.gray,marginTop:2}}>{cc.day}</div>
+                    </button>
+                  );
+                })}
+              </div>
+              {/* Circuit content */}
+              <div style={{flex:1,minWidth:0}}>
+                {(()=>{const cc=HOME_CIRCUITS[circuit];return(<>
+                  <div style={{background:cc.color,borderRadius:10,padding:"14px 18px",marginBottom:12}}>
+                    <div style={{fontSize:16,fontWeight:700,color:"white"}}>{cc.title}</div>
+                    <div style={{fontSize:12,color:"rgba(255,255,255,0.75)",marginTop:2}}>{cc.day}</div>
+                  </div>
+                  <div style={{background:cc.light,borderRadius:8,padding:"10px 14px",marginBottom:14,fontSize:13,color:cc.color,lineHeight:1.6}}><b>Goal:</b> {cc.goal}<br/><b>Warmup:</b> {cc.warmup}</div>
+                  <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>
+                    {cc.exercises.map((ex,i)=><ExCard key={i} ex={ex} circColor={cc.color} circLight={cc.light}/>)}
+                  </div>
+                  <div style={{background:C.amberLight,borderRadius:8,padding:"10px 14px",marginTop:8,fontSize:12,color:C.amber,lineHeight:1.5,border:`1px solid ${C.amberMid}40`}}><b>Beginner:</b> In weeks 1–2, treat rep counts as ceilings. Sharp pain = stop. Soreness next day = normal.</div>
+                </>);})()}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div style={{display:"flex",gap:6,marginBottom:12}}>
+                {["A","B","C"].map(k=>{const cc=HOME_CIRCUITS[k];return(
+                  <button key={k} onClick={()=>setCircuit(k)} style={{flex:1,padding:"9px 4px",borderRadius:10,border:circuit===k?`2px solid ${cc.color}`:`1.5px solid ${C.grayBorder}`,background:circuit===k?cc.light:"white",cursor:"pointer",fontFamily:"inherit"}}>
+                    <div style={{fontSize:11,fontWeight:700,color:circuit===k?cc.color:C.gray}}>Circuit {k}</div>
+                    <div style={{fontSize:10,color:circuit===k?cc.color:C.gray,marginTop:1}}>{cc.day.split("·")[0].trim()}</div>
+                  </button>
+                );})}
+              </div>
+              {(()=>{const cc=HOME_CIRCUITS[circuit];return(<>
+                <div style={{background:cc.color,borderRadius:10,padding:"12px 14px",marginBottom:10}}>
+                  <div style={{fontSize:14,fontWeight:700,color:"white"}}>{cc.title}</div>
+                  <div style={{fontSize:11,color:"rgba(255,255,255,0.75)",marginTop:2}}>{cc.day}</div>
+                </div>
+                <div style={{background:cc.light,borderRadius:8,padding:"8px 12px",marginBottom:12,fontSize:12,color:cc.color,lineHeight:1.5}}><b>Goal:</b> {cc.goal}<br/><b>Warmup:</b> {cc.warmup}</div>
+                {cc.exercises.map((ex,i)=><ExCard key={i} ex={ex} circColor={cc.color} circLight={cc.light}/>)}
+                <div style={{background:C.amberLight,borderRadius:8,padding:"8px 12px",marginTop:4,fontSize:11,color:C.amber,lineHeight:1.5,border:`1px solid ${C.amberMid}40`}}><b>Beginner:</b> In weeks 1–2, treat rep counts as ceilings. Sharp pain = stop. Soreness next day = normal.</div>
+              </>);})()}
+            </>
+          )
+        )}
+
+        {tab==="analytics"&&<AnalyticsTab isMobile={isMobile}/>}
+        {tab==="ref"&&<RefTab isMobile={isMobile}/>}
       </div>
     </div>
   );
